@@ -1,0 +1,12 @@
+bin/
+obj/
+data/
+testdata/
+.offline/
+*.tsmkey
+*.pfx
+*.pem
+*.cer
+*.crl
+*.dpapi
+*.log

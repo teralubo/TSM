@@ -1,0 +1,12 @@
+{
+  "port": 8443,
+  "mode": "Localhost",
+  "ip": "127.0.0.1",
+  "dns": "",
+  "rp": "localhost",
+  "allowedOrigins": [
+    "https://localhost:8443"
+  ],
+  "maxMB": 25,
+  "quotaMB": 1024
+}
