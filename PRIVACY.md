@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This policy describes how T4r4L Secure Messenger (TSM) 0.2.4-alpha handles information. TSM is self-hosted software: each operator runs a separate instance and controls its configuration and data. The project does not provide a central TSM messaging service or user database.
+This policy describes how T4r4L Secure Messenger (TSM) 1.0.0 handles information. TSM is self-hosted software: each operator runs a separate instance and controls its configuration and data. The project does not provide a central TSM messaging service or user database.
 
 ## Scope
 

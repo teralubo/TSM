@@ -1,6 +1,6 @@
 # Security
 
-TSM 0.2.4-alpha is experimental self-hosted software for Windows. The instance operator controls the server, data directory, accounts, certificates, backups, and access policy. Protect the Windows account running TSM and restrict access to the host and its network ports.
+TSM 1.0.0 is a stable self-hosted Windows release. The instance operator controls the server, data directory, accounts, certificates, backups, and access policy. Protect the Windows account running TSM and restrict access to the host and its network ports.
 
 ## Security model and limitations
 

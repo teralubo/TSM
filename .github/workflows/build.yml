@@ -66,7 +66,7 @@ jobs:
           $files = @(
             'Authority.cs', 'Crl.cs', 'Localization.cs', 'Program.cs', 'Recovery.cs', 'Tools.cs',
             'TSM.csproj', 'admin.mjs', 'config.json', 'crl.mjs', 'start.mjs', 'tsm.cmd',
-            'README.md', 'PRIVACY.md', 'SECURITY.md', 'LICENSE',
+            'README.md', 'CHANGELOG.md', 'PRIVACY.md', 'SECURITY.md', 'LICENSE',
             'wwwroot/OpenPGP-LICENSE.txt', 'wwwroot/SignalR-LICENSE.txt',
             'wwwroot/app.mjs', 'wwwroot/index.html', 'wwwroot/keys.mjs',
             'wwwroot/openpgp.min.mjs', 'wwwroot/signalr.min.js', 'wwwroot/style.css'
@@ -114,7 +114,35 @@ jobs:
           path: release-assets
 
       # Future SignPath integration: sign and verify the distribution here before publishing it.
-      - name: Create GitHub Release
+      - name: Create TSM v1.0.0 stable release
+        if: github.ref == 'refs/tags/v1.0.0'
+        uses: softprops/action-gh-release@ceb6a26d4ab1ac6773a072d0c1d6130913baae18 # softprops/action-gh-release v3.0.6
+        with:
+          name: TSM v1.0.0
+          body: |
+            ## TSM v1.0.0 — Stable Release
+
+            T4r4L Secure Messenger (TSM) is self-hosted messaging software for Windows.
+
+            ### Highlights
+
+            - End-to-end encrypted private, group, and global conversations, with encrypted file attachments.
+            - Account-key and PIN sign-in, with optional administrator-required WebAuthn/FIDO2 authentication.
+            - HTTPS using TSM's private certificate authority and certificate-revocation support.
+            - English and Polish interface localization, with an instance-wide language choice in administrator settings.
+            - Administrative controls for accounts, groups, authentication policy, network, and TLS configuration.
+            - Public privacy and security documentation.
+            - Automated Windows builds and distribution packaging through GitHub Actions.
+
+            Download the distribution ZIP and its matching `.sha256` checksum below. This release is not digitally signed.
+          prerelease: false
+          make_latest: true
+          files: |
+            release-assets/TSM-*.zip
+            release-assets/TSM-*.zip.sha256
+
+      - name: Create GitHub Release with generated notes
+        if: github.ref != 'refs/tags/v1.0.0'
         uses: softprops/action-gh-release@ceb6a26d4ab1ac6773a072d0c1d6130913baae18 # softprops/action-gh-release v3.0.6
         with:
           generate_release_notes: true
