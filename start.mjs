@@ -48,7 +48,7 @@ async function renew(){
  await promisify(execFile)(exe,[dll,'renew'],{windowsHide:true})
  await activate(candidate)
  fs.appendFileSync(dir+'/audit.log',new Date().toISOString()+' TLS renewed\n')
- }catch{report({error:'Odnowienie nieudane. Zachowano poprzedni certyfikat.'});fs.appendFileSync(dir+'/audit.log',new Date().toISOString()+' TLS failed\n')}
+ }catch{report({error:JSON.parse(fs.readFileSync('config.json','utf8')).language==='pl'?'Odnowienie nieudane. Zachowano poprzedni certyfikat.':'Renewal failed. The previous certificate was retained.'});fs.appendFileSync(dir+'/audit.log',new Date().toISOString()+' TLS failed\n')}
  finally{busy=false}
 }
 if(!test){

@@ -16,6 +16,7 @@ using System.Collections.Concurrent;
 
 if(!OperatingSystem.IsWindows())throw new PlatformNotSupportedException();
 var cfg=JsonSerializer.Deserialize<Config>(File.ReadAllText("config.json"))!;
+if(cfg.language is not ("pl" or "en"))cfg=cfg with{language="en"};
 var test=Environment.GetEnvironmentVariable("TSM_TEST")=="1";
 var port=test?18443:cfg.port;
 var dir=test?"testdata":"data";
@@ -24,7 +25,7 @@ if(args.Length>0&&args[0] is "crl-check" or "crl-root" or "crl-issuer"){cfg.Vali
 var file=dir+"/users.json";
 if(args.Length>0&&args[0] is "delegate" or "renew"){Authority.Issue(args[0],cfg,dir);return;}
 if(args is ["webauthn","reset",var account]){Environment.ExitCode=Recovery.Run(dir,account);return;}
-if(args.Length>0&&args[0] is "recover-fido" or "webauthn"){Console.Error.WriteLine("tsm.cmd webauthn reset NAZWA");Environment.ExitCode=2;return;}
+if(args.Length>0&&args[0] is "recover-fido" or "webauthn"){Console.Error.WriteLine(Localization.Text("tsm.cmd webauthn reset NAZWA","tsm.cmd webauthn reset NAME"));Environment.ExitCode=2;return;}
 cfg.Validate();
 if(args.Length>0){Local.Run(args,cfg,dir,JsonSerializer.Deserialize<List<User>>(File.ReadAllText(file))!);return;}
 using var lease=new FileStream(dir+"/server.lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
@@ -143,7 +144,7 @@ void TraceFido(HttpContext c,string step,string rp,string outcome,string? client
  var path=dir+"/webauthn.log";
  if(File.Exists(path)&&new FileInfo(path).Length>2097152)File.Move(path,path+".1",true);
  File.AppendAllText(path,line+Environment.NewLine);
- }catch(Exception err)when(err is IOException or UnauthorizedAccessException){Console.Error.WriteLine("WebAuthn diagnostic log unavailable.");}
+ }catch(Exception err)when(err is IOException or UnauthorizedAccessException){Console.Error.WriteLine(Localization.Text("Dziennik diagnostyczny WebAuthn jest niedostępny.","WebAuthn diagnostic log unavailable."));}
 }
 
 
@@ -345,6 +346,7 @@ app.UseDefaultFiles(new DefaultFilesOptions{FileProvider=provider});
 app.UseStaticFiles(new StaticFileOptions{FileProvider=provider});
 app.UseRouting();
 app.MapHub<Updates>("/updates",o=>o.Transports=Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets);
+app.MapGet("/locale",()=>Results.Json(new{language=cfg.language is "pl" or "en"?cfg.language:"en"}));
 app.MapPost("/{op}",(string op,Input x,HttpContext c)=>{
  lock(gate){
  if(x is null||x.id is null||x.nonce is null||x.signature is null||x.auth is null||x.pgp is null||x.cipher is null)return Results.BadRequest();
@@ -401,7 +403,7 @@ IResult Handle(string op,Input x,HttpContext c){
  var groups=Rows("SELECT * FROM rooms").Select(r=>new{id=r[0],name=r[1],owner=r[2],members=Members(r[0])}).Where(g=>admin||g.members.Contains(me.id)).ToArray();
  var unread=Rows("SELECT CASE WHEN m.recipient=$0 THEN m.sender ELSE m.recipient END AS room,count(*) FROM msg m JOIN delivery d ON m.id=d.mid WHERE d.uid=$0 AND d.level<2 GROUP BY room",me.id).ToDictionary(r=>r[0],r=>int.Parse(r[1]));
  foreach(var k in unread.Keys.ToArray())if(k.StartsWith("g-")&&!groups.Any(g=>g.id==k&&g.members.Contains(me.id)))unread.Remove(k);
- return Results.Json(new{me=me.id,groups,unread,cfg.maxMB,rp=AccountRp(me.id),required=Required(me.id),credentials=Credentials(me.id).Select(k=>new{id=k[0],name=k[3],created=k[4],used=k[5]}).ToArray(),last=Rows("SELECT * FROM activity").ToDictionary(r=>r[0],r=>r[1]),
+ return Results.Json(new{me=me.id,groups,unread,cfg.maxMB,language=cfg.language is "pl" or "en"?cfg.language:"en",rp=AccountRp(me.id),required=Required(me.id),credentials=Credentials(me.id).Select(k=>new{id=k[0],name=k[3],created=k[4],used=k[5]}).ToArray(),last=Rows("SELECT * FROM activity").ToDictionary(r=>r[0],r=>r[1]),
  users=users.Where(u=>(admin||u.status=="Active")&&u.status!="Deleted").Select(u=>new{u.id,u.name,u.auth,u.pgp,u.fingerprint,u.version,u.role,u.status}).ToArray(),online=Updates.Live.Values.Select(v=>v.uid).Distinct().ToArray()});
  }
  if(op=="group"){
@@ -483,6 +485,12 @@ IResult Handle(string op,Input x,HttpContext c){
  if(File.Exists(path)||File.GetLastWriteTimeUtc(dir+"/server.pfx")>now.AddSeconds(-30))return Results.StatusCode(429);
  File.WriteAllText(path,"");Audit(me.id,"tls-renew",me.id);return Results.Ok();
  }
+ if(op=="network"&&x.action=="language"){
+ if(x.id is not ("en" or "pl"))return bad;
+ cfg=cfg with{language=x.id};
+ if(!test){File.WriteAllText("config.json.new",JsonSerializer.Serialize(cfg));File.Move("config.json.new","config.json",true);}
+ Audit(me.id,"language",x.id);_ = hub.Clients.All.SendAsync("refresh");return Results.Ok();
+ }
  if(op=="network"&&!test){
  if(!System.Net.IPAddress.TryParse(x.id,out _)||x.name is null)return bad;
  if(x.action=="LAN"&&!NetworkInterface.GetAllNetworkInterfaces().Any(n=>n.GetIPProperties().UnicastAddresses.Any(a=>a.Address.ToString()==x.id&&a.PrefixLength==24)))return bad;
@@ -549,7 +557,7 @@ Console.WriteLine(origins.First()+" TLS SHA256 "+cert.GetCertHashString(HashAlgo
 _ = Task.Run(async()=>{_ = await Console.OpenStandardInput().ReadAsync(new byte[1]);app.Lifetime.StopApplication();}); var recovery=Recovery.Listen(dir,(name,sid)=>{
  lock(gate){
  var u=users.SingleOrDefault(u=>u.status=="Active"&&u.name==name);
- if(u==null)return "Nie znaleziono aktywnego konta.";
+ if(u==null)return Localization.Text("Nie znaleziono aktywnego konta.","Active account not found.");
  using var tx=db.BeginTransaction();
  Exec("DELETE FROM credential_scope WHERE cid IN (SELECT cid FROM credentials WHERE uid=$0)",u.id);
  var removed=Exec("DELETE FROM credentials WHERE uid=$0",u.id);

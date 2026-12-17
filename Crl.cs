@@ -45,7 +45,7 @@ static class Crl {
  var current=File.ReadAllBytes(path);
  next=Verify(current,ca);
  builder=CertificateRevocationListBuilder.Load(current,out previous);
- }else if(!initialize)throw new FileNotFoundException("Missing CRL. Restore the last signed list.",path);
+ }else if(!initialize)throw new FileNotFoundException(Localization.Text("Brak listy CRL. Przywróć ostatnio podpisaną listę.","Missing CRL. Restore the last signed list."),path);
  bool due=next<=now.AddDays(root?60:2);
  if((force||revoke!=null||due&&!root)&&ca.HasPrivateKey){
  if(revoke!=null){

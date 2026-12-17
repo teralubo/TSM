@@ -8,5 +8,6 @@
     "https://localhost:8443"
   ],
   "maxMB": 25,
-  "quotaMB": 1024
+  "quotaMB": 1024,
+  "language": "en"
 }

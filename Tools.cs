@@ -28,14 +28,14 @@ static class Local{
  if(args[0]=="pin"){
  var u=users.Single(x=>x.name==args[1]&&x.status=="Active"&&x.hash=="");
  var path=Pins.Setup(dir,u);
- if(File.Exists(path))throw new InvalidOperationException("PIN już ustawiony");
+ if(File.Exists(path))throw new InvalidOperationException(Localization.Text("PIN już ustawiony","PIN is already set"));
  string Read(){
- var s="";Console.Write("PIN: ");
+ var s="";Console.Write(Localization.Text("PIN: ","PIN: "));
  while(true){var k=Console.ReadKey(true);if(k.Key==ConsoleKey.Enter)break;
  if(k.Key==ConsoleKey.Backspace){if(s.Length>0)s=s[..^1];}else if(s.Length<13)s+=k.KeyChar;}
  Console.WriteLine();return s;
  }
- var pin=Read();if(!Pins.Valid(pin)||pin!=Read())throw new ArgumentException("Wpisz dwukrotnie 6–12 cyfr");
+ var pin=Read();if(!Pins.Valid(pin)||pin!=Read())throw new ArgumentException(Localization.Text("Wpisz dwukrotnie 6–12 cyfr","Enter 6–12 digits twice"));
  File.WriteAllText(path+".new",Pins.Hash(pin));File.Move(path+".new",path);
  Console.WriteLine("OK");return;
  }
@@ -71,7 +71,7 @@ static class Local{
  using var c=X509CertificateLoader.LoadPkcs12(bytes,null,X509KeyStorageFlags.EphemeralKeySet);
  if(!c.HasPrivateKey||c.NotAfter<DateTime.Now||c.NotBefore>DateTime.Now||cfg.names.Any(n=>!c.MatchesHostname(n,false,false))||c.Extensions.OfType<X509BasicConstraintsExtension>().Any(e=>e.CertificateAuthority))throw new ArgumentException();
  Save(bytes);
- }else throw new ArgumentException("ca | renew | import file.pfx | pin name");
+ }else throw new ArgumentException(Localization.Text("ca | renew | import plik.pfx | pin nazwa","ca | renew | import file.pfx | pin name"));
  [System.Runtime.Versioning.SupportedOSPlatform("windows")]
  void LockRootDirectory(){
  using var identity=System.Security.Principal.WindowsIdentity.GetCurrent();

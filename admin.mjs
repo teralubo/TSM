@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import {generate,fp} from './wwwroot/keys.mjs'
 import {execFileSync} from 'node:child_process'
 const action=process.argv[2],dir=process.env.TSM_TEST==='1'?'testdata':'data'
-if(!['init','recover'].includes(action))throw Error('node admin.mjs init | recover')
+if(!['init','recover'].includes(action))throw Error(JSON.parse(fs.readFileSync('config.json','utf8')).language==='pl'?'Użycie: node admin.mjs init | recover':'Usage: node admin.mjs init | recover')
 if(!fs.existsSync(dir))fs.mkdirSync(dir)
 const sid=execFileSync('whoami.exe',['/user','/fo','csv','/nh'],{encoding:'utf8'}).match(/S-1-[\d-]+/)[0]
 execFileSync('icacls.exe',[dir,'/inheritance:r','/grant:r','*'+sid+':(OI)(CI)F'])
@@ -10,7 +10,7 @@ process.chdir(dir)
 if(fs.existsSync('server.lock'))fs.closeSync(fs.openSync('server.lock','r+'))
 const path='users.json'
 const users=action==='init'?[]:JSON.parse(fs.readFileSync(path,'utf8'))
-if(action==='init'&&fs.existsSync(path))throw Error('Już zainicjalizowano')
+if(action==='init'&&fs.existsSync(path))throw Error(JSON.parse(fs.readFileSync('../config.json','utf8')).language==='pl'?'Już zainicjalizowano':'Already initialized')
 const old=users[0]
 const {pub,key}=await generate(old?.id)
 const version=(old?.version||0)+1
