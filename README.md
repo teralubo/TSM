@@ -81,6 +81,8 @@ Both requests should return `200`. If `TSM-Root.pem` already corresponds to the 
 
 Verify the SHA-256 fingerprint of `TSM-Root.cer` with the instance administrator through a trusted channel. Install only that verified public certificate in the current Windows user's **Trusted Root Certification Authorities** store. For example:
 
+**Warning:** Importing this certificate changes the current user's Windows trust store and makes Windows trust certificates issued by this TSM instance. Verify the fingerprint through an independent trusted channel, and continue only if you intend to trust this instance. This is an optional manual step; TSM has no installer that performs it automatically.
+
 ```powershell
 Get-FileHash .\TSM-Root.cer -Algorithm SHA256
 Import-Certificate -FilePath .\TSM-Root.cer -CertStoreLocation Cert:\CurrentUser\Root
@@ -160,7 +162,27 @@ Root CRL renewal requires the private root CA key in a separate, offline Windows
 | Certificate or revocation warning | Verify the CA fingerprint, browser trust, host name, and client access to the CRL endpoint. |
 | WebAuthn registration fails | Open the configured RP host and port, confirm HTTPS trust, and inspect `data/webauthn.log`. |
 
+## Uninstallation
+
+TSM is distributed as a ZIP and has no Windows installer, service, or automated uninstaller. It does not automatically change the Windows certificate store, firewall, or DNS configuration. Stop the `node start.mjs` process with **Ctrl+C** before removing files.
+
+If you installed `TSM-Root.cer` in the current user's **Trusted Root Certification Authorities** store, remove only that instance's certificate before deleting the file:
+
+```powershell
+$ca = Get-PfxCertificate -FilePath .\TSM-Root.cer
+$ca | Select-Object Subject, Thumbprint
+Remove-Item -LiteralPath "Cert:\CurrentUser\Root\$($ca.Thumbprint)"
+```
+
+Verify the subject and thumbprint before removal. If you explicitly installed the certificate in `Cert:\LocalMachine\Root`, remove that same thumbprint from that store in an elevated PowerShell session. Remove it separately from any browser-specific trust store where it was added.
+
+If you manually added TSM firewall rules or DNS/`hosts` entries, review and remove only the entries created for this instance. TSM does not remove external DNS records or system configuration automatically.
+
+After backing up anything you need, remove the extracted TSM directory, including `data/`, `.offline/TSM-Root.pfx`, backups, `TSM-Root.cer`, `TSM-Root.pem`, and any account `.tsmkey` files you control. This permanently deletes instance data and private keys; also remove copies stored outside the directory.
+
 See [SECURITY.md](SECURITY.md) for deployment guidance and security limitations.
+
+See the [Code signing policy](CODE_SIGNING.md). SignPath integration is planned and pending acceptance; current artifacts are unsigned.
 
 ## Privacy and license
 

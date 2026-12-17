@@ -66,7 +66,7 @@ jobs:
           $files = @(
             'Authority.cs', 'Crl.cs', 'Localization.cs', 'Program.cs', 'Recovery.cs', 'Tools.cs',
             'TSM.csproj', 'admin.mjs', 'config.json', 'crl.mjs', 'start.mjs', 'tsm.cmd',
-            'README.md', 'CHANGELOG.md', 'PRIVACY.md', 'SECURITY.md', 'LICENSE',
+            'README.md', 'CHANGELOG.md', 'PRIVACY.md', 'SECURITY.md', 'CODE_SIGNING.md', 'LICENSE',
             'wwwroot/OpenPGP-LICENSE.txt', 'wwwroot/SignalR-LICENSE.txt',
             'wwwroot/app.mjs', 'wwwroot/index.html', 'wwwroot/keys.mjs',
             'wwwroot/openpgp.min.mjs', 'wwwroot/signalr.min.js', 'wwwroot/style.css'
@@ -135,6 +135,8 @@ jobs:
             - Automated Windows builds and distribution packaging through GitHub Actions.
 
             Download the distribution ZIP and its matching `.sha256` checksum below. This release is not digitally signed.
+
+            [Code signing policy](https://github.com/teralubo/TSM/blob/main/CODE_SIGNING.md): SignPath integration is planned and pending acceptance.
           prerelease: false
           make_latest: true
           files: |
@@ -146,6 +148,8 @@ jobs:
         uses: softprops/action-gh-release@ceb6a26d4ab1ac6773a072d0c1d6130913baae18 # softprops/action-gh-release v3.0.6
         with:
           generate_release_notes: true
+          body: |
+            [Code signing policy](https://github.com/teralubo/TSM/blob/main/CODE_SIGNING.md). SignPath integration is planned and pending acceptance.
           files: |
             release-assets/TSM-*.zip
             release-assets/TSM-*.zip.sha256
