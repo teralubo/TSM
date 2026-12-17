@@ -1,8 +1,12 @@
 # T4r4L Secure Messenger (TSM)
 
+[![Build](https://github.com/teralubo/TSM/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/teralubo/TSM/actions/workflows/build.yml)
+
 TSM is a self-hosted Windows messenger with client-side OpenPGP encryption for private, group, and global conversations, plus encrypted file attachments. Accounts use a downloadable `.tsmkey` file and a PIN. Administrators can optionally require WebAuthn, including security keys and passkeys.
 
 Version **0.2.4-alpha** is experimental software intended for evaluation and self-hosted deployments.
+
+GitHub Actions builds a Windows distribution package for pushes to `main`, pull requests, version tags, and manual runs. Version tags also publish a GitHub Release with the package and its SHA-256 checksum.
 
 ## Requirements
 
