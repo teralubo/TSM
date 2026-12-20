@@ -1,4 +1,4 @@
-import {publish,monitor,lanPeer} from './crl.mjs'
+import {publish,monitor} from './crl.mjs'
 import tls from 'node:tls'
 import net from 'node:net'
 import fs from 'node:fs'
@@ -11,6 +11,10 @@ const lan=!test&&cfg.mode==='LAN',hosts=['127.0.0.1','::1',...(lan?[cfg.ip]:[])]
 const secret=randomUUID()+randomUUID()
 const pipe='tsm-'+randomUUID(),exe='dotnet',dll='bin/Debug/net10.0/TSM.dll'
 const servers=[],live=dir+'/server.pfx',candidate=dir+'/candidate.pfx',status=dir+'/tls.json',request=dir+'/renew.request'
+const lanPrefix=cfg.ip.split('.').slice(0,3).join('.')+'.'
+process.env.TSM_ENDPOINT_KEYS??='.offline/endpoint/keys'
+process.env.TSM_ENDPOINT_TLS_PFX??='.offline/endpoint/tls.pfx'
+process.env.TSM_ENDPOINT_TLS_ROOT??='TSM-Root.cer'
 const root=new X509Certificate(fs.readFileSync('TSM-Root.cer'))
 let state=fs.existsSync(status)?JSON.parse(fs.readFileSync(status)):{},busy=false,options
 function report(change){
@@ -52,7 +56,7 @@ async function renew(){
  finally{busy=false}
 }
 if(!test){
- await publish(cfg)
+ await publish()
  await monitor(exe,dll)
  setInterval(()=>monitor(exe,dll),6*3600000)
 }
@@ -65,7 +69,8 @@ const child=spawn(exe,[dll],{env:{...process.env,TSM_PIPE:pipe,TSM_TLS_SECRET:se
 child.on('exit',code=>process.exit(code??1))
 child.stdout.once('data',data=>{
  console.log(data.toString().trim())
- for(const host of hosts){
+ const listeners=hosts.map(host=>({host,listenPort:port}))
+ for(const {host,listenPort} of listeners){
  const server=tls.createServer(options,s=>{
  const back=net.connect('\\\\.\\pipe\\'+pipe)
  s.on('error',()=>back.destroy()).on('close',()=>back.destroy())
@@ -73,9 +78,9 @@ child.stdout.once('data',data=>{
  back.write('TSM HTTPS '+secret+'\n','ascii')
  s.pipe(back).pipe(s)
  })
- server.prependListener('connection',s=>{if(host===cfg.ip&&!lanPeer(s.remoteAddress,cfg.ip))s.destroy()})
+ server.prependListener('connection',s=>{const peer=s.remoteAddress?.replace(/^::ffff:/,'');if(host===cfg.ip&&!peer?.startsWith(lanPrefix))s.destroy()})
  server.maxConnections=128
  servers.push(server)
- server.listen({host,port,exclusive:true})
+ server.listen({host,port:listenPort,exclusive:true})
  }
 })

@@ -7,6 +7,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 record Config(int port,string mode,string ip,string dns,string rp,string[] allowedOrigins,int maxMB,int quotaMB,string language="en"){
+ public EndpointOptions endpoint { get; init; } = new();
  public string[] names=>mode=="LAN"?(dns==""?[ip,"localhost","127.0.0.1","::1"]:[ip,"localhost","127.0.0.1","::1",dns]):["localhost","127.0.0.1","::1"];
  public static IEnumerable<object> Interfaces()=>NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up)
  .SelectMany(n=>n.GetIPProperties().UnicastAddresses.Where(a=>a.Address.AddressFamily==System.Net.Sockets.AddressFamily.InterNetwork).Select(a=>new{name=n.Name,ip=a.Address.ToString(),prefix=a.PrefixLength}));

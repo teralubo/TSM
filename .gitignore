@@ -10,3 +10,10 @@ testdata/
 *.crl
 *.dpapi
 *.log
+
+.build/
+.offline/
+.backups/
+*.dpapi
+*.jks
+*.keystore

@@ -4,7 +4,7 @@
 
 TSM is a self-hosted Windows messenger with client-side OpenPGP encryption for private, group, and global conversations, plus encrypted file attachments. Accounts use a downloadable `.tsmkey` file and a PIN. Administrators can optionally require WebAuthn, including security keys and passkeys.
 
-Version **1.0.0** is the stable release for self-hosted Windows deployments.
+Version **1.1.0** is the stable self-hosted Windows release. It adds an optional Android Endpoint module that is disabled by default; existing TSM deployments continue without an Endpoint listener until an administrator enables it in `config.json`.
 
 GitHub Actions builds a Windows distribution package for pushes to `main`, pull requests, version tags, and manual runs. Version tags also publish a GitHub Release with the package and its SHA-256 checksum.
 
@@ -187,3 +187,11 @@ See the [Code signing policy](CODE_SIGNING.md). SignPath integration is planned 
 ## Privacy and license
 
 See the [Privacy Policy (PRIVACY.md)](PRIVACY.md) for what a self-hosted instance stores and how administrators control retention. TSM is distributed under the [MIT License](LICENSE). License notices for OpenPGP.js and SignalR are in `wwwroot/`.
+
+## Optional Endpoint module
+
+Endpoint is disabled by default and uses the existing TSM administrator session. For HTTPS configuration, the LAN device listener, and Android enrollment, see [Endpoint setup](ENDPOINT.md).
+
+## Optional Android Endpoint management
+
+Endpoint is disabled by default. Configure a dedicated HTTPS listener and its trust anchor following [Endpoint setup](ENDPOINT.md). A TSM administrator can then enable Endpoint in the administration panel and restart TSM. Enroll using [T4r4L Endpoint Manager](https://github.com/teralubo/T4r4L-Endpoint-Manager).

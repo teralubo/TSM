@@ -23,7 +23,7 @@ var dir=test?"testdata":"data";
 
 if(args.Length>0&&args[0] is "crl-check" or "crl-root" or "crl-issuer"){cfg.Validate();Crl.Run(args,cfg);return;}
 var file=dir+"/users.json";
-if(args.Length>0&&args[0] is "delegate" or "renew"){Authority.Issue(args[0],cfg,dir);return;}
+if(args.Length>0&&args[0] is "delegate" or "delegate-domain" or "renew"){Authority.Issue(args[0],cfg,dir);return;}
 if(args is ["webauthn","reset",var account]){Environment.ExitCode=Recovery.Run(dir,account);return;}
 if(args.Length>0&&args[0] is "recover-fido" or "webauthn"){Console.Error.WriteLine(Localization.Text("tsm.cmd webauthn reset NAZWA","tsm.cmd webauthn reset NAME"));Environment.ExitCode=2;return;}
 cfg.Validate();
@@ -47,6 +47,8 @@ builder.WebHost.ConfigureKestrel(k=>{k.AddServerHeader=false;k.Limits.MaxRequest
  reader.AdvanceTo(buf.GetPosition(proxyProof.Length));
  await next(connection);
 }));});
+using var endpoint = cfg.endpoint.enabled ? new Endpoint(cfg.endpoint, dir, () => cfg.endpoint.enabled) : null;
+if (endpoint != null) builder.WebHost.ConfigureKestrel(endpoint.Listen);
 builder.Services.AddSignalR(o=>o.MaximumReceiveMessageSize=1024);
 builder.Services.AddRateLimiter(o=>{
  o.RejectionStatusCode=429;
@@ -122,11 +124,11 @@ if(test)cfg=cfg with{allowedOrigins=[RpOrigin(cfg.rp)]};
 var primary=cfg.allowedOrigins.Single();
 var legacy=RpOrigin("localhost");
 var verifiers=new Dictionary<string,Fido2>();
+string[] OriginsForRp(string rp)=>[rp=="localhost"?legacy:primary];
 foreach(var rp in new[]{cfg.rp,"localhost"}.Distinct()){
- var expected=rp==cfg.rp?primary:legacy;
- verifiers[rp]=new Fido2(new Fido2Configuration{RPID=rp,RPName="TSM",Origins=new HashSet<string>{expected}});
+ verifiers[rp]=new Fido2(new Fido2Configuration{RPID=rp,RPName="TSM",Origins=OriginsForRp(rp).ToHashSet(StringComparer.Ordinal)});
 }
-// Credentials from earlier localhost releases have no per-credential scope.
+// The only RP configured before this installation's migration was localhost.
 // Never infer a credential's scope from a request or clientDataJSON.
 Exec("INSERT OR IGNORE INTO credential_scope SELECT cid,$0,$1,'prior-config' FROM credentials","localhost",legacy);
 string AccountRp(string uid){
@@ -157,7 +159,7 @@ IResult Finish(User u,HttpContext c,string action,string member,string name,bool
  var origin=c.Request.Headers.Origin.ToString();
  var rp=AccountRp(u.id);
  if(!verifiers.TryGetValue(rp,out var web))return Results.StatusCode(403);
- if((need||enrolled||action!="")&&origin!=RpOrigin(rp)){
+ if((need||enrolled||action!="")&&!OriginsForRp(rp).Contains(origin,StringComparer.Ordinal)){
  TraceFido(c,"before-options",rp,"origin-rejected");
  return Results.Json(new{rpOrigin=RpOrigin(rp)},statusCode:421);
  }
@@ -201,7 +203,7 @@ IResult WebStep(Input x,HttpContext c,User? u){
  }
  var rp=stage.rp;
  var phase=stage.opts is AssertionOptions?"get":"create";
- if(rp!=AccountRp(u.id)||!verifiers.TryGetValue(rp,out var web)||c.Request.Headers.Origin.ToString()!=RpOrigin(rp)){
+ if(rp!=AccountRp(u.id)||!verifiers.TryGetValue(rp,out var web)||!OriginsForRp(rp).Contains(c.Request.Headers.Origin.ToString(),StringComparer.Ordinal)){
  TraceFido(c,phase,rp,"origin-or-scope-rejected");return denied;
  }
  if(x.action=="browser-error"){
@@ -215,7 +217,7 @@ IResult WebStep(Input x,HttpContext c,User? u){
  byte[] Field(string field)=>Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(reply.GetProperty(field).GetString()!);
  using var json=JsonDocument.Parse(Field("clientDataJSON"));
  client=json.RootElement.GetProperty("origin").GetString();
- if(client!=RpOrigin(rp)){TraceFido(c,phase,rp,"client-origin-rejected",client);return denied;}
+ if(!OriginsForRp(rp).Contains(client,StringComparer.Ordinal)){TraceFido(c,phase,rp,"client-origin-rejected",client);return denied;}
  if(stage.opts is AssertionOptions get){
  var authData=Field("authenticatorData");
  match=authData.Length>=32&&CryptographicOperations.FixedTimeEquals(authData.AsSpan(0,32),SHA256.HashData(Encoding.UTF8.GetBytes(rp)));
@@ -308,6 +310,7 @@ bool CheckPackets(string cipher,User[] audience){
 
 var uploads=new SemaphoreSlim(2);
 app.Use(async(c,next)=>{
+ if (endpoint?.OnDevicePort(c) == true) { await endpoint.ServeDevice(c); return; }
  // Only the authenticated TLS pipe reaches this middleware. Never trust client forwarding headers.
  if(c.Request.Headers.ContainsKey("X-Forwarded-Proto")||c.Request.Headers.ContainsKey("Forwarded"))c.Items["ignoredProto"]=true;
  c.Request.Headers.Remove("X-Forwarded-Proto");
@@ -346,7 +349,10 @@ app.UseDefaultFiles(new DefaultFilesOptions{FileProvider=provider});
 app.UseStaticFiles(new StaticFileOptions{FileProvider=provider});
 app.UseRouting();
 app.MapHub<Updates>("/updates",o=>o.Transports=Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets);
-app.MapGet("/locale",()=>Results.Json(new{language=cfg.language is "pl" or "en"?cfg.language:"en"}));
+app.MapGet("/locale",()=>Results.Json(new{
+ language=cfg.language is "pl" or "en"?cfg.language:"en"
+}));
+endpoint?.MapAdmin(app, c => { lock(gate) return Current(c); });
 app.MapPost("/{op}",(string op,Input x,HttpContext c)=>{
  lock(gate){
  if(x is null||x.id is null||x.nonce is null||x.signature is null||x.auth is null||x.pgp is null||x.cipher is null)return Results.BadRequest();
@@ -403,7 +409,7 @@ IResult Handle(string op,Input x,HttpContext c){
  var groups=Rows("SELECT * FROM rooms").Select(r=>new{id=r[0],name=r[1],owner=r[2],members=Members(r[0])}).Where(g=>admin||g.members.Contains(me.id)).ToArray();
  var unread=Rows("SELECT CASE WHEN m.recipient=$0 THEN m.sender ELSE m.recipient END AS room,count(*) FROM msg m JOIN delivery d ON m.id=d.mid WHERE d.uid=$0 AND d.level<2 GROUP BY room",me.id).ToDictionary(r=>r[0],r=>int.Parse(r[1]));
  foreach(var k in unread.Keys.ToArray())if(k.StartsWith("g-")&&!groups.Any(g=>g.id==k&&g.members.Contains(me.id)))unread.Remove(k);
- return Results.Json(new{me=me.id,groups,unread,cfg.maxMB,language=cfg.language is "pl" or "en"?cfg.language:"en",rp=AccountRp(me.id),required=Required(me.id),credentials=Credentials(me.id).Select(k=>new{id=k[0],name=k[3],created=k[4],used=k[5]}).ToArray(),last=Rows("SELECT * FROM activity").ToDictionary(r=>r[0],r=>r[1]),
+ return Results.Json(new{me=me.id,groups,unread,cfg.maxMB,endpoint=endpoint!=null&&cfg.endpoint.enabled&&admin,language=cfg.language is "pl" or "en"?cfg.language:"en",rp=AccountRp(me.id),required=Required(me.id),credentials=Credentials(me.id).Select(k=>new{id=k[0],name=k[3],created=k[4],used=k[5]}).ToArray(),last=Rows("SELECT * FROM activity").ToDictionary(r=>r[0],r=>r[1]),
  users=users.Where(u=>(admin||u.status=="Active")&&u.status!="Deleted").Select(u=>new{u.id,u.name,u.auth,u.pgp,u.fingerprint,u.version,u.role,u.status}).ToArray(),online=Updates.Live.Values.Select(v=>v.uid).Distinct().ToArray()});
  }
  if(op=="group"){
@@ -473,6 +479,18 @@ IResult Handle(string op,Input x,HttpContext c){
  Signal(ids);return Results.Ok();
  }
  if(!admin)return denied;
+ if(op=="modules"){ if(x.name=="endpoint"&&x.action is ("on" or "off")){
+ var enabled=x.action=="on";
+ try { if(enabled) Endpoint.ValidateConfiguration(cfg.endpoint,dir); }
+ catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or CryptographicException or InvalidOperationException) {
+ return Results.Json(new{code="endpointConfiguration"},statusCode:409);
+ }
+ var next=cfg with{endpoint=cfg.endpoint with{enabled=enabled}};
+ if(!test)WriteConfig(next);
+ cfg=next;Audit(me.id,"module-"+x.action,"endpoint");_ = hub.Clients.All.SendAsync("refresh");return Results.Ok(new{restartRequired=true});
+ }
+ return bad;
+ }
  if(op=="root")return Results.File(root.RawData,"application/pkix-cert","TSM-Root.cer");
  if(op=="policy"&&(x.id=="*"||target?.status=="Active")&&x.action is "require" or "optional"){
  if(x.action=="require")Exec("INSERT OR IGNORE INTO policy VALUES($0)",x.id);else Exec("DELETE FROM policy WHERE uid=$0",x.id);
@@ -553,7 +571,8 @@ bool ValidPublic(byte[] b){
  }
  return i==b.Length;
 }
-Console.WriteLine(origins.First()+" TLS SHA256 "+cert.GetCertHashString(HashAlgorithmName.SHA256));
+app.Lifetime.ApplicationStarted.Register(() =>
+ Console.WriteLine(origins.First()+" TLS SHA256 "+cert.GetCertHashString(HashAlgorithmName.SHA256)));
 _ = Task.Run(async()=>{_ = await Console.OpenStandardInput().ReadAsync(new byte[1]);app.Lifetime.StopApplication();}); var recovery=Recovery.Listen(dir,(name,sid)=>{
  lock(gate){
  var u=users.SingleOrDefault(u=>u.status=="Active"&&u.name==name);
@@ -599,3 +618,12 @@ class Updates:Hub{
 
 
 record LoginPin(string Value,string Next);
+
+partial class Program
+{
+    static void WriteConfig(Config config)
+    {
+        File.WriteAllText("config.json.new", JsonSerializer.Serialize(config, new JsonSerializerOptions { WriteIndented = true }));
+        File.Move("config.json.new", "config.json", true);
+    }
+}

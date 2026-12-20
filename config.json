@@ -9,5 +9,6 @@
   ],
   "maxMB": 25,
   "quotaMB": 1024,
-  "language": "en"
+  "language": "en",
+  "endpoint": { "enabled": false, "address": "127.0.0.1", "port": 9443 }
 }

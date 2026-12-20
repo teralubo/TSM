@@ -47,6 +47,12 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      - name: Verify Endpoint API and mTLS
+        run: dotnet run --project tests/Endpoint.Verification/Verify.csproj --configuration Release -p:EnableSourceControlManagerQueries=false
+
+      - name: Verify Endpoint policy validation
+        run: dotnet run --project tests/Endpoint.Policy.Unit/Policy.Unit.csproj --configuration Release -p:EnableSourceControlManagerQueries=false
+
       - name: Package distribution and checksum
         shell: pwsh
         run: |
@@ -59,16 +65,17 @@ jobs:
           $config = Get-Content (Join-Path $root 'config.json') -Raw | ConvertFrom-Json
           if ($config.mode -ne 'Localhost' -or $config.ip -ne '127.0.0.1' -or $config.language -ne 'en' -or
               $config.dns -or @($config.allowedOrigins).Count -ne 1 -or
-              $config.allowedOrigins[0] -ne 'https://localhost:8443') {
+              $config.allowedOrigins[0] -ne 'https://localhost:8443' -or $config.endpoint.enabled) {
             throw 'Refusing to package a non-neutral config.json.'
           }
 
           $files = @(
-            'Authority.cs', 'Crl.cs', 'Localization.cs', 'Program.cs', 'Recovery.cs', 'Tools.cs',
+            'Authority.cs', 'Crl.cs', 'Endpoint.cs', 'Localization.cs', 'Program.cs', 'Recovery.cs', 'Tools.cs',
             'TSM.csproj', 'admin.mjs', 'config.json', 'crl.mjs', 'start.mjs', 'tsm.cmd',
-            'README.md', 'CHANGELOG.md', 'PRIVACY.md', 'SECURITY.md', 'CODE_SIGNING.md', 'LICENSE',
+            'README.md', 'CHANGELOG.md', 'PRIVACY.md', 'SECURITY.md', 'CODE_SIGNING.md', 'LICENSE', 'THIRD-PARTY-NOTICES.md',
+            'ENDPOINT.md', 'ENDPOINT-API.md', 'ENDPOINT-THREAT-MODEL.md',
             'wwwroot/OpenPGP-LICENSE.txt', 'wwwroot/SignalR-LICENSE.txt',
-            'wwwroot/app.mjs', 'wwwroot/index.html', 'wwwroot/keys.mjs',
+            'wwwroot/app.mjs', 'wwwroot/endpoint.mjs', 'wwwroot/index.html', 'wwwroot/keys.mjs',
             'wwwroot/openpgp.min.mjs', 'wwwroot/signalr.min.js', 'wwwroot/style.css'
           )
 

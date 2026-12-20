@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This policy describes how T4r4L Secure Messenger (TSM) 1.0.0 handles information. TSM is self-hosted software: each operator runs a separate instance and controls its configuration and data. The project does not provide a central TSM messaging service or user database.
+This policy describes how T4r4L Secure Messenger (TSM) 1.1.0 handles information. TSM is self-hosted software: each operator runs a separate instance and controls its configuration and data. The project does not provide a central TSM messaging service or user database.
 
 ## Scope
 
@@ -19,6 +19,8 @@ The operator chooses whether the server listens on localhost or a private LAN ad
 ## Data Collection
 
 TSM processes information needed to create accounts, authenticate users, encrypt and deliver conversations, enforce permissions, administer an instance, and maintain TLS and WebAuthn. This includes account and key records, encrypted content, message and group metadata, activity state, authentication records, and operational logs, described below. An operator may also collect information independently through the host, firewall, backups, or other monitoring tools.
+
+When an administrator enables the optional Endpoint module, the instance also processes enrolled Android device identifiers and names, device and OS details, management capabilities, reported policy states, certificate fingerprints, synchronization times and status, and separately requested device inventory. Inventory is collected from public Android APIs and excludes message content, credentials, private keys, IP/MAC addresses and Wi-Fi network names. The administrator can view this information in the Endpoint panel. Detailed inventory is cached on the instance and is uploaded separately on request or when its contents change. Removing a device revokes its active and pending client certificates, removes it from active inventory, cancels queued commands and retains related audit history.
 
 ## Account Information
 

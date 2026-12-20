@@ -1,6 +1,6 @@
 # Security
 
-TSM 1.0.0 is a stable self-hosted Windows release. The instance operator controls the server, data directory, accounts, certificates, backups, and access policy. Protect the Windows account running TSM and restrict access to the host and its network ports.
+TSM 1.1.0 is a stable self-hosted Windows release. The instance operator controls the server, data directory, accounts, certificates, backups, and access policy. Protect the Windows account running TSM and restrict access to the host and its network ports.
 
 ## Security model and limitations
 
@@ -23,3 +23,7 @@ TSM records administrative actions in `data/audit.log` and WebAuthn diagnostics 
 ## Reporting a suspected vulnerability
 
 Do not post secrets, private keys, live account data, or detailed exploit steps in a public issue. Contact the project maintainers through the repository's available private reporting route, if enabled, or coordinate through a private channel provided by the maintainers.
+
+## Endpoint 0.2.0-alpha
+
+Endpoint has a separate HTTPS listener, device issuer and command signer. Administrative operations use the existing TSM session, Admin role and origin checks. See the [security boundaries and limitations](ENDPOINT-THREAT-MODEL.md), [key management and enrollment](ENDPOINT.md), and [API security contract](ENDPOINT-API.md).

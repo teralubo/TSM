@@ -1,4 +1,5 @@
 import {generate,unlock,fp,seal,open,sealFile,openFile} from './keys.mjs'
+import {infrastructureShell, moduleControls} from './infrastructure.mjs?v=endpoint-panel-20261220-2'
 const $=q=>document.querySelector(q),area=$('article')
 let language='en'
 const words=[
@@ -7,7 +8,7 @@ const words=[
 ]
 function tr(value){let s=String(value);for(const [en,pl] of [...words].sort((a,b)=>(language==='pl'?b[0].length-a[0].length:b[1].length-a[1].length))){const from=language==='pl'?en:pl,to=language==='pl'?pl:en;if(from)s=s.replaceAll(from,to)}return s}
 function applyLanguage(value){language=value==='pl'?'pl':'en';document.documentElement.lang=language;$('#settings').textContent=tr('Settings');$('#admin').textContent=tr('Admin');$('#exit').textContent=tr('Log out');$('#search').placeholder=tr('Search users');document.querySelector('aside h3').textContent=tr('Conversations');document.title=tr('TSM · T4r4L Secure Messenger')}
-try{const r=await fetch('/locale');if(r.ok){const v=(await r.json()).language;language=v==='pl'?'pl':'en'}}catch{}
+try{const r=await fetch('/locale');if(r.ok){const v=await r.json();language=v.language==='pl'?'pl':'en'}}catch{}
 document.documentElement.lang=language
 document.title=tr(document.title)
 const walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(walk.nextNode())walk.currentNode.nodeValue=tr(walk.currentNode.nodeValue)
@@ -20,6 +21,10 @@ function error(e){
  clearTimeout(timer);timer=setTimeout(()=>$('#error').textContent='',6000)
 }
 const run=fn=>async()=>{try{await fn()}catch(e){error(e)}}
+const infra=infrastructureShell({language:()=>language, logout:()=>$('#exit').click(), report:message=>{
+ $('#error').textContent=message
+ clearTimeout(timer);timer=setTimeout(()=>$('#error').textContent='',6000)
+}})
 async function api(op,data={}){
  const r=await fetch('/'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
  if(r.status===401)location.reload()
@@ -29,9 +34,9 @@ async function api(op,data={}){
  box.querySelector('.rp-link')?.remove()
  const a=el('a',rpOrigin.startsWith('https://localhost:')?'Otwórz na komputerze serwera · '+rpOrigin:'Otwórz właściwy adres · '+rpOrigin,box,'primary rp-link')
  a.href=rpOrigin
- throw Error('Ten adres nie pasuje do WebAuthn. Otwórz wskazany adres i zaloguj się ponownie.')
+  throw Error(language==='pl'?'Istniejący klucz FIDO2 wymaga logowania przez wskazany adres.':'Your existing FIDO2 key requires sign-in at the linked address.')
  }
- if(!r.ok&&op==='webauthn')throw Error('Uwierzytelnianie nie powiodło się.')
+ if(!r.ok&&op==='webauthn')throw Error(language==='pl'?'Nie udało się potwierdzić klucza FIDO2. Użyj adresu logowania wskazanego na ekranie.':'FIDO2 verification failed. Use the sign-in address shown on screen.')
  if(r.status===428)throw Error('Ustaw pierwszy PIN lokalnie przez tsm.cmd pin')
  if(!r.ok)throw Error(r.status===403?'Brak dostępu, błędny klucz lub PIN':r.status===429?'Odczekaj przed ponowną próbą.':'Odrzucono operację. Sprawdź dane i uprawnienia.')
  const body=await r.text();return body?JSON.parse(body):null
@@ -68,6 +73,7 @@ $('#pin form').onsubmit=e=>{
  priv=key;identity=id
  await refresh()
  $('#pin').hidden=true;$('main').hidden=false
+ infra.ready()
  conn=new signalR.HubConnectionBuilder().withUrl(new URL('/updates',location.origin).href,{transport:signalR.HttpTransportType.WebSockets,skipNegotiation:true}).configureLogging(signalR.LogLevel.None).withAutomaticReconnect({nextRetryDelayInMilliseconds:()=>3000}).build()
  conn.on('typing',({room,uid})=>{
  if(room===view&&$('#typing')){clearTimeout(typingTimer);$('#typing').textContent=(users.find(u=>u.id===uid)?.name||'…')+' '+tr('pisze…');typingTimer=setTimeout(()=>{if($('#typing'))$('#typing').textContent=''},2600)}
@@ -98,6 +104,7 @@ async function refresh(){
  if(me.id!==identity||me.pgp!==btoa(String.fromCharCode(...priv.toPublic().write()))||await fp(me)!==me.fingerprint){await api('logout');location.reload();return}
  if(ticket!==seq)return
  $('#admin').hidden=me.role!=='Admin'
+ infra.update({endpoint:s.endpoint})
  $('#status').textContent=me.name+' · '+(conn?.state==='Connected'?'online':tr('Łączenie…'))
  const list=$('#list');list.replaceChildren()
  const item=(id,title,cls='')=>button(list,title+(s.unread[id]?'  • '+s.unread[id]:''),()=>show(id),cls+(view===id?' selected':''),true)
@@ -254,6 +261,10 @@ async function admin(ticket){
  for(const g of groups)groupControls(g,area)
 
  networkPanel(stats,area)
+ if(stats.network.endpoint)moduleControls(area,stats.network.endpoint,language,async enabled=>{
+ await api('modules',{action:enabled?'on':'off',name:'endpoint'})
+ await refresh()
+ })
  for(const u of users){
  const card=el('section','',area,'card');el('h3',u.name,card,undefined,true);info(u,card);policyButton(card,stats,u.id,u.name)
  const actions=el('div','',card,'row')
@@ -272,7 +283,6 @@ async function admin(ticket){
  el('h3','Audit log',area);for(const line of audit)el('code',line,area,undefined,true)
 }
 
-
 async function finishAuth(result,id){
  while(result.kind){
  const create=result.kind==='create'
@@ -286,9 +296,9 @@ async function finishAuth(result,id){
  ?PublicKeyCredential.parseCreationOptionsFromJSON(result.options)
  :PublicKeyCredential.parseRequestOptionsFromJSON(result.options)
  ok((await navigator.credentials[create?'create':'get']({publicKey})).toJSON())
- }catch(error){
+  }catch(error){
  api('webauthn',{id,ticket:result.ticket,action:'browser-error',name:error.name}).catch(()=>{})
- no(Error('Uwierzytelnianie nie powiodło się.'))
+   no(Error(language==='pl'?'Przeglądarka nie zaakceptowała klucza FIDO2. Otwórz wskazany adres logowania i spróbuj ponownie.':'The browser did not accept the FIDO2 key. Open the sign-in address shown and try again.'))
  }
  },'primary'))
  result=await api('webauthn',{id,ticket:result.ticket,response})
