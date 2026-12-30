@@ -14,6 +14,7 @@ GitHub Actions builds a Windows distribution package for pushes to `main`, pull 
 | --- | --- |
 | Windows | Supported |
 | Linux | Planned |
+| Android | Endpoint supported. CFO approved |
 | macOS | Fuck macOS, it's too expensive. |
 | iOS | See macOS. |
 
