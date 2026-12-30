@@ -8,6 +8,17 @@ Version **1.1.0** is the stable self-hosted Windows release. It adds an optional
 
 GitHub Actions builds a Windows distribution package for pushes to `main`, pull requests, version tags, and manual runs. Version tags also publish a GitHub Release with the package and its SHA-256 checksum.
 
+## Platform Support
+
+| Platform | Status |
+| --- | --- |
+| Windows | Supported |
+| Linux | Planned |
+| macOS | Fuck macOS, it's too expensive. |
+| iOS | See macOS. |
+
+macOS support may be reconsidered when Apple stops giving our CFO a heart attack.
+
 ## Requirements
 
 - Windows and PowerShell, using the same Windows account to initialize and run the server.
